@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="eu">
+<head>
+    <meta charset="UTF-8">
+    <title>Funtzioen Balio Numerikoa</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f9; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .container { display: flex; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); max-width: 950px; width: 100%; gap: 25px; }
+        .controls { flex: 1; border-right: 2px solid #eee; padding-right: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .main-content { flex: 2; text-align: center; }
+        canvas { background: #fff; border: 1px solid #ddd; border-radius: 8px; width: 100%; max-width: 400px; }
+        .formula { font-size: 1.6rem; font-weight: bold; color: #2c3e50; margin: 15px 0; background: #f8f9fa; padding: 10px; border-radius: 8px; }
+        .calc-display { margin: 15px 0; padding: 15px; background: #eef2ff; border-radius: 8px; font-family: 'Consolas', monospace; font-size: 1.2rem; text-align: center; }
+        .x-input-group { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; }
+        input[type=number] { width: 60px; padding: 5px; font-size: 1rem; border: 2px solid #007bff; border-radius: 4px; text-align: center; }
+        input[type=range] { width: 100%; cursor: pointer; }
+        button { border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-blue { background: #1a73e8; color: white; }
+        .btn-orange { background: #f57c00; color: white; margin-top: 5px; }
+        button:hover { opacity: 0.8; }
+        table { width: 100%; margin-top: 15px; border-collapse: collapse; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background: #f8f9fa; }
+        .footer { margin-top: 25px; font-size: 0.9rem; color: #666; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="controls">
+        <button class="btn-blue" onclick="newFunction()">Funtzio Berria</button>
+        <hr style="width:100%">
+        <p>Aukeratu edo idatzi <b>x</b> balioa:</p>
+        
+        <input type="range" id="x-slider" min="-10" max="10" step="0.5" value="0" oninput="syncInput(this.value)">
+        
+        <div class="x-input-group">
+            <label for="x-manual">x = </label>
+            <input type="number" id="x-manual" value="0" step="0.5" oninput="syncSlider(this.value)">
+        </div>
+
+        <button class="btn-orange" onclick="fixPoint()">Finkatu puntua</button>
+        
+        <table>
+            <thead><tr><th>x</th><th>y = f(x)</th></tr></thead>
+            <tbody id="table-body"></tbody>
+        </table>
+    </div>
+
+    <div class="main-content">
+        <canvas id="graphCanvas" width="400" height="400"></canvas>
+        <div id="formula-text" class="formula"></div>
+        <div id="calculations" class="calc-display"></div>
+    </div>
+</div>
+
+<div class="footer">
+    a.arriba@irakasle.eus-ek egindakoa
+</div>
+
+<script>
+    const canvas = document.getElementById('graphCanvas');
+    const ctx = canvas.getContext('2d');
+    let f = { type: 'line', a: 1, b: 0, c: 0 };
+    let fixedPoints = [];
+
+    function syncInput(val) {
+        document.getElementById('x-manual').value = val;
+        update();
+    }
+
+    function syncSlider(val) {
+        document.getElementById('x-slider').value = val;
+        update();
+    }
+
+    function newFunction() {
+        const isParabola = Math.random() > 0.5;
+        f = isParabola ? {
+            type: 'parabola',
+            a: (Math.floor(Math.random() * 3) + 1) * (Math.random() > 0.5 ? 1 : -1),
+            b: Math.floor(Math.random() * 5) - 2,
+            c: Math.floor(Math.random() * 7) - 3
+        } : {
+            type: 'line',
+            a: Math.floor(Math.random() * 4) - 2 || 1,
+            c: Math.floor(Math.random() * 8) - 4
+        };
+        fixedPoints = [];
+        document.getElementById('table-body').innerHTML = "";
+        update();
+    }
+
+    function fixPoint() {
+        const x = parseFloat(document.getElementById('x-manual').value);
+        if (isNaN(x)) return;
+        const y = f.type === 'parabola' ? (f.a*x*x + f.b*x + f.c) : (f.a*x + f.c);
+        
+        if (!fixedPoints.some(p => p.x === x)) {
+            fixedPoints.push({x, y});
+            const row = `<tr><td>${x}</td><td>${y.toFixed(2)}</td></tr>`;
+            document.getElementById('table-body').innerHTML += row;
+            update();
+        }
+    }
+
+    function update() {
+        const x = parseFloat(document.getElementById('x-manual').value) || 0;
+        
+        let ft = "f(x) = ";
+        if (f.type === 'parabola') {
+            ft += `${f.a === 1 ? "" : f.a === -1 ? "-" : f.a}x² ${f.b !== 0 ? (f.b > 0 ? "+ " : "- ") + Math.abs(f.b) + "x" : ""} ${f.c !== 0 ? (f.c > 0 ? "+ " : "- ") + Math.abs(f.c) : ""}`;
+        } else {
+            ft += `${f.a === 1 ? "" : f.a === -1 ? "-" : f.a}x ${f.c !== 0 ? (f.c > 0 ? "+ " : "- ") + Math.abs(f.c) : ""}`;
+        }
+        document.getElementById('formula-text').innerText = ft;
+
+        draw(x);
+
+        const xS = `<span style="color:#007bff; font-weight:bold;">${x}</span>`;
+        const y = f.type === 'parabola' ? (f.a*x*x + f.b*x + f.c) : (f.a*x + f.c);
+        
+        let calcHtml = `f(${xS}) = ${f.type === 'parabola' ? f.a + "(" + xS + ")² " + (f.b !== 0 ? (f.b > 0 ? "+ " : "- ") + Math.abs(f.b) + "(" + xS + ")" : "") : f.a + "(" + xS + ")"} ${f.c !== 0 ? (f.c > 0 ? "+ " : "- ") + Math.abs(f.c) : ""}<br><b>f(${xS}) = ${y.toFixed(2)}</b>`;
+        document.getElementById('calculations').innerHTML = calcHtml;
+    }
+
+    function draw(currentX) {
+        ctx.clearRect(0, 0, 400, 400);
+        ctx.strokeStyle = '#eee';
+        for(let i=0; i<=400; i+=20) {
+            ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,400); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(400,i); ctx.stroke();
+        }
+        ctx.strokeStyle = '#000';
+        ctx.beginPath(); ctx.moveTo(200,0); ctx.lineTo(200,400); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0,200); ctx.lineTo(400,200); ctx.stroke();
+
+        ctx.strokeStyle = '#1a73e8'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let px = 0; px <= 400; px++) {
+            let x = (px - 200) / 20;
+            let y = f.type === 'parabola' ? (f.a*x*x + f.b*x + f.c) : (f.a*x + f.c);
+            let py = 200 - (y * 20);
+            if (px === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        fixedPoints.forEach(p => {
+            ctx.fillStyle = '#f57c00';
+            ctx.beginPath(); ctx.arc(200 + (p.x * 20), 200 - (p.y * 20), 5, 0, Math.PI*2); ctx.fill();
+        });
+
+        let curY = f.type === 'parabola' ? (f.a*currentX*currentX + f.b*currentX + f.c) : (f.a*currentX + f.c);
+        ctx.fillStyle = 'red';
+        ctx.beginPath(); ctx.arc(200 + (currentX * 20), 200 - (curY * 20), 7, 0, Math.PI*2); ctx.fill();
+    }
+
+    newFunction();
+</script>
+
+</body>
+</html>
